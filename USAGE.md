@@ -1,6 +1,6 @@
 # 全览数学 v0.30.1 使用指南
 
-构建：2026122501
+构建：2026122601
 
 正式练习入口：https://www.yanghat.cn/?practice=1（地址栏不显示 /app/；yanghat.cn 同路径）
 全览数学主站：https://www.yanghat.cn（学习入口，不是另一个存档）
