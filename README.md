@@ -3,7 +3,7 @@
 - Quanlan Math is a free, no-signup web app for elementary-school math practice in grades 1–6, aligned with the Chinese 人教版 textbook structure.
 - It offers practice sets, explanations for wrong answers, interactive lessons and demos, a mistake book, and exportable learning reports.
 - It is for Chinese elementary-school children and parents who practise alongside them. [Live site](https://www.yanghat.cn) · [Start practising](https://www.yanghat.cn/?practice=1)
-- The live site runs `v0.30.0` (build `2026121401`) from [its production source commit](https://github.com/zzqlwh/quanlan/tree/89b01583068b1712f76cb4ce223b92ffddfbf00b). See [the latest GitHub Release](https://github.com/zzqlwh/quanlan/releases/latest) for the public source release; the live deployment and GitHub Release are tracked separately.
+- The live site runs `v0.30.1` (build `2026122601`) from [its production source commit](https://github.com/zzqlwh/quanlan/tree/11e98741c3289ded850510b5237ddcd96ed37dc9). See [the v0.30.1 GitHub Release](https://github.com/zzqlwh/quanlan/releases/tag/v0.30.1) for the deployment evidence, complete recovery archive and checksums. The live deployment and later documentation-only commits are tracked separately.
 - Every push to `main` and every pull request runs the GitHub Actions `Check` workflow with three jobs (`verify`, `smoke`, and `site`).
 - MIT for source code and CC BY-NC 4.0 for [new, licensable original course content](CONTENT-LICENSE.md).
 
@@ -17,7 +17,7 @@
 
 # 全览数学
 
-当前版本：**v0.30.1**（构建 2026122601，修复候选）。官网生产版本按上方已验证记录；发布候选不等于已上线。对外产品名为「全览数学」。仓库名已改为 quanlan，内部标识仍为 kaiqiao；历史名称「开窍」「开窍数学」的许可说明见下方。
+当前官网生产版本：**v0.30.1**（构建 2026122601，2026-12-26 11:00:28 北京时间上线并核验）。生产部署 `82f150a2-f5b3-4490-82f2-5f20180dcdbc`，上一回滚点 `447a5d1d-6a2f-4831-9414-eb1de8d75dd9`；[正式发行与完整恢复归档](https://github.com/zzqlwh/quanlan/releases/tag/v0.30.1)。本次说明更新不再部署网站。对外产品名为「全览数学」。仓库名已改为 quanlan，内部标识仍为 kaiqiao；历史名称「开窍」「开窍数学」的许可说明见下方。
 
 适合家长陪练的小学数学网页工具。先选年级，再完成一组练习；答错时看解析、做同考点巩固，最后导出学情。
 
@@ -37,7 +37,7 @@
 
 第一次使用请看[使用指南](USAGE.md)：按年级选择题库或互动课，三年级可从理解实验室开始；包含操作、计分、备份迁移和问题反馈方法。
 
-[官网 v0.30.0 对应的固定源码归档](https://github.com/zzqlwh/quanlan/archive/89b01583068b1712f76cb4ce223b92ffddfbf00b.zip)附带同版本的公开静态产物，不含讲解视频和封面。将归档中的 `site/www.yanghat.cn/` 作为本地 HTTP 服务根目录，打开 `/?practice=1` 即可练习。该归档不是生产完整包，也不是 GitHub Release 发行附件。
+[官网 v0.30.1 对应的固定源码归档](https://github.com/zzqlwh/quanlan/archive/11e98741c3289ded850510b5237ddcd96ed37dc9.zip)附带同版本的公开静态产物，不含讲解视频和封面。需要同版完整生产工件时，请下载 [正式恢复 ZIP](https://github.com/zzqlwh/quanlan/releases/download/v0.30.1/quanlan-v0.30.1-web-complete-2026122601.zip)（含 274 个部署文件、媒体、公开源码编译 Worker、特殊规则、清单与说明），并按 [发行记录](https://github.com/zzqlwh/quanlan/releases/tag/v0.30.1) 校验 SHA-256。将源码归档 `site/www.yanghat.cn/` 或完整包 `site/` 作为本地 HTTP 服务根目录，打开 `/?practice=1` 即可练习；本地静态服务不等于已配置生产函数。
 
 离线使用：直接打开单文件版 `site/www.yanghat.cn/app/offline.html`（也可在本地 `npm run release` 后取 `docs/offline.html`，两者相同）。也可以把 `docs/` 部署到静态网页服务，访问 `index.html`。旧版下载包不会自动升级。
 
@@ -91,14 +91,14 @@ npm run test:state  # 单独运行题目生命周期与 AI 竞态回归（同样
 
 统计、AI 客服、充值开关、部署护栏和旧域名等管理员操作见 [site/README.md](site/README.md)。
 
-### 从固定提交重新构建官网 v0.30.0
+### 从固定提交重新构建官网 v0.30.1
 
-GitHub 的自动 ZIP 没有 `.git`，可直接使用内附的静态站点和单文件离线页。重新构建公开产物时，先检出官网 v0.30.0 的固定提交；生产视频不在公开归档内。生产部署、主分支与 GitHub Release 不作同一状态记录。
+GitHub 的自动 ZIP 没有 `.git`，可直接使用内附的静态站点和单文件离线页。重新构建公开产物时，先检出官网 v0.30.1 的固定提交；完整生产媒体、Worker 及特殊规则可从同版 Release 列出的已校验恢复 ZIP 取得。生产部署、后续纯文档主分支提交与 GitHub Release 分别记录，不把源码 ZIP 当作完整生产工件。
 
 ```bash
 git clone https://github.com/zzqlwh/quanlan.git
 cd quanlan
-git checkout --detach 89b01583068b1712f76cb4ce223b92ffddfbf00b
+git checkout --detach 11e98741c3289ded850510b5237ddcd96ed37dc9
 npm ci
 TOPUP_OPEN=false npm run release
 ```
