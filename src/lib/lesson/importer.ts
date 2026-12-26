@@ -113,13 +113,21 @@ export function analyzeText(raw: string, grade: Grade): ImportResult {
     const base = { line, source, level: est.level, demo };
     if (isHeading) { items.push({ ...base, kind: "heading", status: est.beyond ? "beyond-primary" : "ok", reason: est.beyond }); return; }
     const garbled = looksGarbled(clean);
-    const m = clean.replace(/\s+/g, "").match(/(\d+(?:\.\d+)?)([+＋\-−－×*xX÷/])(\d+(?:\.\d+)?)=(?:\?|？|（）|\(\)|_+|□)?$/);
+    // Identify numbering before normalization. Keep whitespace within numeric tokens significant.
+    const expression = source.replace(/^\d+(?:\.\s+|、\s*)/, "");
+    const m = expression.match(/^(\d+(?:\.\d+)?)\s*([+＋\-−－×*xX÷/])\s*(\d+(?:\.\d+)?)\s*[=＝]\s*(?:\?|？|（\s*）|\(\s*\)|_+|□)?$/);
     let status: ImportStatus = est.beyond ? "beyond-primary" : est.level > grade ? "above-grade" : "ok";
     let reason = est.beyond ?? (est.level > grade ? est.reason ?? `估计是 ${est.level >= 7 ? "初中" : `${est.level} 年级`}的内容，超出所选的 ${grade} 年级` : undefined);
     if (garbled && status === "ok") { status = "needs-confirm"; reason = garbled; }
     if (m) {
       const r = garbled ? null : computeExpr(m[1], m[2], m[3]);
       items.push({ ...base, kind: "expression", status: r ? status : "needs-confirm", reason: r ? reason : reason ?? "这个算式无法自动核对，请人工确认", answer: r?.answer, steps: r?.steps });
+      return;
+    }
+    // Do not present a partial value when the complete calculation is unsupported.
+    if (/[=＝]\s*(?:\?|？|（\s*）|\(\s*\)|_+|□)?$/.test(expression) && /\d/.test(expression)) {
+      items.push({ ...base, kind: "expression", status: status === "ok" ? "needs-confirm" : status,
+        reason: reason ?? "未能识别完整算式，请人工核对" });
       return;
     }
     const isQuestion = /[？?]|（\s*）|\(\s*\)|_{2,}|多少|几个|求/.test(clean);

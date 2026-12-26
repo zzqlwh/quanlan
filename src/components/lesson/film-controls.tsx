@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cueTime, videoPoster, videoUrl, VIDEO_MUTE_KEY, type LessonVideo } from "@/lib/lesson/videos";
+import { needsBufferedSeekRecovery, readSeekBlob, SEEK_TIMEOUT_MS } from "@/lib/lesson/media-seek";
 
 const motionQuery = "(prefers-reduced-motion: reduce)";
 const unableToPlay = "视频暂时无法播放。联网后可重试，也可以关闭视频继续练习。";
@@ -21,6 +22,11 @@ export function useFilmControls(video: LessonVideo | undefined) {
   const player = useRef<HTMLVideoElement>(null);
   const pendingCue = useRef<number | null>(null);
   const attempt = useRef(0);
+  const recovery = useRef<AbortController | null>(null);
+  const localMedia = useRef<string | null>(null);
+  const recoveredCue = useRef<number | null>(null);
+  const originalMedia = useRef<string | null>(null);
+  const cueTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [muted, setMuted] = useState(readMute);
   const [reduced, setReduced] = useState(() => typeof window !== "undefined" && !!window.matchMedia?.(motionQuery).matches);
   // 带动手活动的短片下沿有数学图解；原生悬浮控制条会挡住内容，改放在画面外。
@@ -30,6 +36,31 @@ export function useFilmControls(video: LessonVideo | undefined) {
   const [holding, setHolding] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  function cancelRecovery() { recovery.current?.abort(); recovery.current = null; }
+  function clearRecoveredCue() {
+    if (cueTimer.current !== null) clearTimeout(cueTimer.current);
+    cueTimer.current = null; recoveredCue.current = null;
+  }
+  function revokeLocalMedia() {
+    if (localMedia.current) URL.revokeObjectURL(localMedia.current);
+    localMedia.current = null; originalMedia.current = null; clearRecoveredCue();
+  }
+  function restoreOriginal(el: HTMLVideoElement) {
+    const original = originalMedia.current;
+    if (!original) return false;
+    el.pause(); pendingCue.current = null;
+    el.src = original; el.preload = "auto"; revokeLocalMedia(); el.load();
+    setPlaying(false); setHolding(true); setPosition(0);
+    setMessage("暂时无法跳转，已恢复原视频，可以接着看或继续动手。");
+    return true;
+  }
+  function confirmRecoveredCue() {
+    const el = player.current;
+    if (el && recoveredCue.current !== null && Math.abs(el.currentTime - recoveredCue.current) < .4 && el.readyState >= 2 && !el.seeking) {
+      clearRecoveredCue(); setMessage("");
+    }
+  }
+  useEffect(() => () => { cancelRecovery(); revokeLocalMedia(); }, []);
   const bind = useCallback((el: HTMLVideoElement | null) => {
     const previous = player.current;
     player.current = el;
@@ -72,6 +103,8 @@ export function useFilmControls(video: LessonVideo | undefined) {
     const el = player.current;
     if (!el || !el.hasAttribute("src")) return;
     const id = attempt.current;
+    cancelRecovery();
+    if (recoveredCue.current !== null) { pendingCue.current = null; clearRecoveredCue(); }
     setMessage("");
     void el.play().catch(error => {
       if (attempt.current !== id || player.current !== el || !el.hasAttribute("src") || error?.name === "AbortError") return;
@@ -85,6 +118,7 @@ export function useFilmControls(video: LessonVideo | undefined) {
     if (!el || !video) return;
     // 绑定和播放保持在同一次用户手势中；每次重开/重试是从头开始的新播放。
     attempt.current++;
+    cancelRecovery();
     pendingCue.current = null;
     setFailed(false);
     setMessage("");
@@ -94,9 +128,37 @@ export function useFilmControls(video: LessonVideo | undefined) {
     setMuted(el.muted);
     el.poster = videoPoster(video);
     el.src = videoUrl(video);
+    revokeLocalMedia();
     el.currentTime = 0;
     if (externalBar) setPosition(0);
     if (!paused && (!reduced || forcePlay)) resume();
+  }
+  async function recoverSeek(el: HTMLVideoElement, target: number) {
+    // Not a preload. Only called on a cue button if bytes already buffered are not seekable.
+    cancelRecovery();
+    const controller = new AbortController();
+    recovery.current = controller;
+    const id = attempt.current, original = el.currentSrc;
+    setMessage("正在定位讲解画面，请稍等。");
+    const timer = setTimeout(() => controller.abort(), SEEK_TIMEOUT_MS);
+    try {
+      const blob = await readSeekBlob(original, window.location.origin, controller.signal);
+      if (recovery.current !== controller || attempt.current !== id || player.current !== el || el.currentSrc !== original) return;
+      const url = URL.createObjectURL(blob);
+      el.pause(); revokeLocalMedia(); localMedia.current = url; originalMedia.current = original;
+      recoveredCue.current = target; pendingCue.current = target;
+      el.src = url; el.preload = "auto"; el.load();
+      cueTimer.current = setTimeout(() => {
+        if (attempt.current === id && player.current === el && localMedia.current === url && recoveredCue.current !== null) restoreOriginal(el);
+      }, 8000);
+    } catch {
+      if (recovery.current === controller && attempt.current === id && player.current === el) {
+        setMessage("暂时无法跳转，可以接着看或继续动手。");
+      }
+    } finally {
+      clearTimeout(timer);
+      if (recovery.current === controller) recovery.current = null;
+    }
   }
   function jump(move: "think" | "next" | "back") {
     const el = player.current;
@@ -106,13 +168,18 @@ export function useFilmControls(video: LessonVideo | undefined) {
     setPlaying(false);
     setHolding(true);
     if (el.readyState < 1) {
+      if (recoveredCue.current !== null) recoveredCue.current = target;
       // 未读到元数据时不要写活跃播放位置，否则坏资源的目标帧可能污染下次重试。
       pendingCue.current = target;
       if (el.preload !== "auto") {
         el.preload = "auto";
         el.load();
       }
+    } else if (!localMedia.current && needsBufferedSeekRecovery(el.readyState, el.seekable, el.buffered, target)) {
+      pendingCue.current = null;
+      void recoverSeek(el, target);
     } else {
+      cancelRecovery();
       pendingCue.current = null;
       el.currentTime = target;
     }
@@ -131,8 +198,10 @@ export function useFilmControls(video: LessonVideo | undefined) {
       el.currentTime = target;
     },
     onPause: () => setPlaying(false),
+    onSeeked: confirmRecoveredCue,
+    onLoadedData: confirmRecoveredCue,
     onError: () => {
-      if (player.current?.hasAttribute("src") && player.current.error) playbackFailed();
+      if (player.current?.hasAttribute("src") && player.current.error && !restoreOriginal(player.current)) playbackFailed();
     },
   };
   function toggleMute() {
@@ -173,7 +242,9 @@ export function useFilmControls(video: LessonVideo | undefined) {
   </>;
   return { playback, controls, toggleMute, prepare: () => open(false, true), pause: () => player.current?.pause(), open: () => open(), close: () => {
     attempt.current++;
+    cancelRecovery();
     pendingCue.current = null;
     release(player.current);
+    revokeLocalMedia();
   } };
 }
