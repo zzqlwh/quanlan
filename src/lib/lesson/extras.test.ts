@@ -168,3 +168,25 @@ describe("课堂练习记录", () => {
     assert.equal(s.getItem(CLASS_LOG_KEY), null);
   });
 });
+
+describe("导入须匹配完整算式", () => {
+  it("四条回放：两条混合式不出答案，题号不会拼成小数", () => {
+    const lines = ["3+4×2=", "1. 3+4=", "3+4=", "12−4+2="];
+    const r = analyzeText(lines.join("\n"), 3);
+    assert.deepEqual(r.items.map(i => [i.source, i.line, i.status, i.answer]), [
+      [lines[0], 1, "needs-confirm", undefined], [lines[1], 2, "ok", "7"],
+      [lines[2], 3, "ok", "7"], [lines[3], 4, "needs-confirm", undefined],
+    ]);
+    assert.equal(r.summary.confirm, 2);
+  });
+  it("保留真小数和运算符两侧空格，不删除数字中间空格", () => {
+    for (const [input, answer] of [["1.3 + 4 =", "5.3"], ["12、 2.5 × 4 = □", "10"], ["10. 1.3+4=？", "5.3"]]) {
+      assert.equal(analyzeText(input, 6).items[0].answer, answer);
+    }
+    for (const input of ["1 3+4=", "- 3+4=", "12元+3+4=", "1<b></b>3+4=", "2+3=3+4="]) {
+      const item = analyzeText(input, 6).items[0];
+      assert.equal(item.status, "needs-confirm");
+      assert.equal(item.answer, undefined);
+    }
+  });
+});
